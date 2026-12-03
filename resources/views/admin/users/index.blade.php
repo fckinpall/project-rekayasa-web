@@ -18,8 +18,6 @@
                                 <th>No</th>
                                 <th>Name</th>
                                 <th>Email</th>
-                                <th>Phone</th>
-                                <th>Address</th>
                                 <th>Role</th>
                                 <th>Aksi</th>
                             </tr>
@@ -31,6 +29,7 @@
     </div>
 </div>
 
+<!-- Modal Tambah / Edit User -->
 <div class="modal fade" id="modalUser" tabindex="-1" aria-labelledby="modalUserLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -58,18 +57,8 @@
                     </div>
 
                     <div class="mb-3">
-                        <label for="phone" class="form-label">Phone</label>
-                        <input type="text" class="form-control" id="phone" name="phone">
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="address" class="form-label">Address</label>
-                        <textarea class="form-control" id="address" name="address" rows="2"></textarea>
-                    </div>
-
-                    <div class="mb-3">
                         <label for="role" class="form-label">Role</label>
-                        <select class="form-select" id="role" name="role">
+                        <select class="form-select" id="role" name="role" required>
                             <option value="">-- Pilih Role --</option>
                             <option value="admin">Admin</option>
                             <option value="user">User</option>
@@ -91,17 +80,21 @@
     $(document).ready(function() {
         const baseUrl = "{{ url('/api/users') }}";
 
+        function resetSaveButton() {
+            $('#btnSave').prop('disabled', false).text('Simpan');
+        }
+
         function showUserModal() {
+            resetSaveButton();
             if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUser')).show();
             } else if (typeof $.fn.modal === 'function') {
                 $('#modalUser').modal('show');
-            } else {
-                toastr.error('Plugin modal Bootstrap tidak ditemukan di template.');
             }
         }
 
         function hideUserModal() {
+            resetSaveButton();
             if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUser')).hide();
             } else if (typeof $.fn.modal === 'function') {
@@ -132,8 +125,6 @@
                 },
                 { data: 'name', defaultContent: '-' },
                 { data: 'email', defaultContent: '-' },
-                { data: 'phone', defaultContent: '-' },
-                { data: 'address', defaultContent: '-' },
                 { data: 'role', defaultContent: '-' },
                 {
                     data: null,
@@ -146,23 +137,17 @@
                         `;
                     }
                 }
-            ],
-            initComplete: function(settings, json) {
-                if (json && json.message) {
-                    toastr.success(json.message);
-                }
-            }
+            ]
         });
 
         function fillFormUser(user) {
             $('#name').val(user.name ?? '');
             $('#email').val(user.email ?? '');
-            $('#phone').val(user.phone ?? '');
-            $('#address').val(user.address ?? '');
             $('#role').val(user.role ?? '');
             showUserModal();
         }
 
+        // CREATE
         $('#btnAdd').on('click', function() {
             $('#formUser')[0].reset();
             $('#user_id').val('');
@@ -172,6 +157,7 @@
             showUserModal();
         });
 
+        // EDIT (langsung ambil dari data baris DataTables biar instan, tanpa nunggu request GET tambahan)
         $('#tb_user').on('click', '.btn-edit', function() {
             const id = $(this).data('id');
             const rowData = table.row($(this).closest('tr')).data();
@@ -182,41 +168,30 @@
             $('#password').removeAttr('required');
             $('#passwordHint').text('(Kosongkan jika tidak ingin mengubah)');
 
-            $.ajax({
-                url: `${baseUrl}/${id}`,
-                method: 'GET',
-                headers: {
-                    'Authorization': 'Bearer ' + API_TOKEN,
-                    'Accept': 'application/json'
-                },
-                success: function(res) {
-                    fillFormUser(res.data ?? res);
-                },
-                error: function() {
-                    if (rowData) {
-                        fillFormUser(rowData);
-                    } else {
-                        toastr.error('Gagal mengambil detail user.');
-                    }
-                }
-            });
+            if (rowData) {
+                fillFormUser(rowData);
+            } else {
+                toastr.error('Data user tidak ditemukan.');
+            }
         });
 
+        // STORE & UPDATE
         $('#formUser').on('submit', function(e) {
             e.preventDefault();
 
             const id = $('#user_id').val();
             const isEdit = Boolean(id);
             const url = isEdit ? `${baseUrl}/${id}` : baseUrl;
-            const method = isEdit ? 'PUT' : 'POST';
 
             const payload = {
                 name: $('#name').val(),
                 email: $('#email').val(),
-                phone: $('#phone').val(),
-                address: $('#address').val(),
                 role: $('#role').val()
             };
+
+            if (isEdit) {
+                payload._method = 'PUT';
+            }
 
             const passwordVal = $('#password').val();
             if (passwordVal) {
@@ -227,7 +202,8 @@
 
             $.ajax({
                 url: url,
-                method: method,
+                method: 'POST',
+                timeout: 15000,
                 headers: {
                     'Authorization': 'Bearer ' + API_TOKEN,
                     'Accept': 'application/json'
@@ -238,30 +214,35 @@
                     table.ajax.reload(null, false);
                     toastr.success(res.message || (isEdit ? 'User berhasil diperbarui.' : 'User berhasil ditambahkan.'));
                 },
-                error: function(xhr) {
-                    if (xhr.status === 422 && xhr.responseJSON?.errors) {
+                error: function(xhr, status) {
+                    resetSaveButton();
+                    if (status === 'timeout') {
+                        toastr.error('Request terlalu lama (timeout). Cek koneksi atau server.');
+                    } else if (xhr.status === 422 && xhr.responseJSON?.errors) {
                         const errors = Object.values(xhr.responseJSON.errors).flat();
                         toastr.error(errors.join('<br>'));
                     } else {
                         toastr.error(xhr.responseJSON?.message || 'Terjadi kesalahan saat menyimpan data.');
                     }
-                },
-                complete: function() {
-                    $('#btnSave').prop('disabled', false).text('Simpan');
                 }
             });
         });
 
+        // DELETE
         $('#tb_user').on('click', '.btn-delete', function() {
             const id = $(this).data('id');
             if (!confirm('Yakin ingin menghapus user ini?')) return;
 
             $.ajax({
                 url: `${baseUrl}/${id}`,
-                method: 'DELETE',
+                method: 'POST',
+                timeout: 15000,
                 headers: {
                     'Authorization': 'Bearer ' + API_TOKEN,
                     'Accept': 'application/json'
+                },
+                data: {
+                    _method: 'DELETE'
                 },
                 success: function(res) {
                     table.ajax.reload(null, false);
