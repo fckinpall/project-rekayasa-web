@@ -90,8 +90,24 @@
 <script>
     $(document).ready(function() {
         const baseUrl = "{{ url('/api/users') }}";
-        const modalEl = document.getElementById('modalUser');
-        const userModal = new bootstrap.Modal(modalEl);
+
+        function showUserModal() {
+            if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUser')).show();
+            } else if (typeof $.fn.modal === 'function') {
+                $('#modalUser').modal('show');
+            } else {
+                toastr.error('Plugin modal Bootstrap tidak ditemukan di template.');
+            }
+        }
+
+        function hideUserModal() {
+            if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUser')).hide();
+            } else if (typeof $.fn.modal === 'function') {
+                $('#modalUser').modal('hide');
+            }
+        }
 
         const table = $('#tb_user').DataTable({
             ajax: {
@@ -144,7 +160,7 @@
             $('#phone').val(user.phone ?? '');
             $('#address').val(user.address ?? '');
             $('#role').val(user.role ?? '');
-            userModal.show();
+            showUserModal();
         }
 
         $('#btnAdd').on('click', function() {
@@ -153,7 +169,7 @@
             $('#modalUserLabel').text('Tambah User');
             $('#password').attr('required', true);
             $('#passwordHint').text('(Wajib diisi)');
-            userModal.show();
+            showUserModal();
         });
 
         $('#tb_user').on('click', '.btn-edit', function() {
@@ -218,7 +234,7 @@
                 },
                 data: payload,
                 success: function(res) {
-                    userModal.hide();
+                    hideUserModal();
                     table.ajax.reload(null, false);
                     toastr.success(res.message || (isEdit ? 'User berhasil diperbarui.' : 'User berhasil ditambahkan.'));
                 },
