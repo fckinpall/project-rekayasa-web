@@ -29,7 +29,6 @@
     </div>
 </div>
 
-<!-- Modal Tambah / Edit User -->
 <div class="modal fade" id="modalUser" tabindex="-1" aria-labelledby="modalUserLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -147,7 +146,6 @@
             showUserModal();
         }
 
-        // CREATE
         $('#btnAdd').on('click', function() {
             $('#formUser')[0].reset();
             $('#user_id').val('');
@@ -157,7 +155,6 @@
             showUserModal();
         });
 
-        // EDIT (langsung ambil dari data baris DataTables biar instan, tanpa nunggu request GET tambahan)
         $('#tb_user').on('click', '.btn-edit', function() {
             const id = $(this).data('id');
             const rowData = table.row($(this).closest('tr')).data();
@@ -175,7 +172,6 @@
             }
         });
 
-        // STORE & UPDATE
         $('#formUser').on('submit', function(e) {
             e.preventDefault();
 
@@ -228,7 +224,6 @@
             });
         });
 
-        // DELETE
         $('#tb_user').on('click', '.btn-delete', function() {
             const id = $(this).data('id');
             if (!confirm('Yakin ingin menghapus user ini?')) return;
